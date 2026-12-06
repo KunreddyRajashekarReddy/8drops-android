@@ -1,0 +1,55 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build debug APK
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          cp app/build/outputs/apk/debug/app-debug.apk 8Drops.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 8Drops-apk
+          path: 8Drops.apk
+      - name: Publish APK to the 'apk' branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          mkdir -p /tmp/out && cp 8Drops.apk /tmp/out/
+          git checkout --orphan apk
+          git rm -rf --cached . > /dev/null
+          cp /tmp/out/8Drops.apk .
+          git add -f 8Drops.apk
+          git commit -m "APK from ${GITHUB_SHA}"
+          git push -f origin apk
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          cp build.log /tmp/build.log || echo "no log" > /tmp/build.log
+          tail -c 60000 /tmp/build.log > /tmp/tail.log
+          git checkout --orphan build-log
+          git rm -rf --cached . > /dev/null
+          cp /tmp/tail.log build.log
+          git add -f build.log
+          git commit -m "Failed build log for ${GITHUB_SHA}"
+          git push -f origin build-log
