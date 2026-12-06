@@ -1,36 +1,25 @@
 package com.eightdrops.app
 
 import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -44,9 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -55,11 +42,14 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Red = Color(0xFFB3122E)
-private val Green = Color(0xFF1F7A4D)
-private val LightGreen = Color(0xFFE7F4EC)
-private val Tint = Color(0xFFFBECEE)
-private val Muted = Color(0xFF5A5F67)
+val Red = Color(0xFFB3122E)
+val Green = Color(0xFF1F7A4D)
+val LightGreen = Color(0xFFE7F4EC)
+val Tint = Color(0xFFFBECEE)
+val Amber = Color(0xFF9A6200)
+val AmberTint = Color(0xFFFFF4DE)
+val Muted = Color(0xFF5A5F67)
+val Page = Color(0xFFF6F6F8)
 
 data class LogLine(val who: String, val text: String)
 
@@ -67,26 +57,29 @@ data class LogLine(val who: String, val text: String)
 class AppState {
     val log = mutableStateListOf<LogLine>()
     private val partial = mutableMapOf<String, Int>()
-    var status by mutableStateOf("Not in a call")
-    var latency by mutableStateOf("–")
+    var status by mutableStateOf("Ready")
+    var latency by mutableStateOf("")
     var inCall by mutableStateOf(false)
     var inDonorCall by mutableStateOf(false)
     var confirmPhrase by mutableStateOf<String?>(null)
     var confirmInfo by mutableStateOf("")
     var confirmDone by mutableStateOf(false)
     var confirmUntil by mutableStateOf(0L)
-    var state by mutableStateOf<JSONObject?>(null)
+    var requests by mutableStateOf(JSONArray())
+    var detail by mutableStateOf<JSONObject?>(null)
+    var network by mutableStateOf(JSONArray())
+    var me by mutableStateOf<JSONObject?>(null)
     var invites by mutableStateOf(JSONArray())
-    var donorView by mutableStateOf<JSONObject?>(null)
+    var profile by mutableStateOf(JSONObject())
+    var online by mutableStateOf(true)
     var message by mutableStateOf("")
 
     fun add(who: String, text: String) {
         log.add(LogLine(who, text))
-        if (log.size > 200) log.removeAt(0)
+        if (log.size > 300) log.removeAt(0)
         partial.clear()
     }
 
-    /** Partial caption pieces are appended; the finished event replaces them with the full text. */
     fun caption(key: String, who: String, text: String, finished: Boolean) {
         val idx = partial[key]
         if (idx != null && idx < log.size && log[idx].who == who) {
@@ -102,40 +95,59 @@ class AppState {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("8drops", MODE_PRIVATE)
-        Api.base = prefs.getString("base", Api.base) ?: Api.base
-        Api.token = prefs.getString("token", Api.token) ?: Api.token
-        Api.user = prefs.getString("user", Api.user) ?: Api.user
+        Api.load(this)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Red, secondary = Green)) {
-                Surface(modifier = Modifier.fillMaxSize()) { App() }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Red, secondary = Green, background = Page)) {
+                Root()
             }
         }
     }
 }
 
+fun notifyUser(ctx: Context, id: Int, title: String, text: String) {
+    val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    nm.createNotificationChannel(NotificationChannel("updates", "Request updates", NotificationManager.IMPORTANCE_DEFAULT))
+    if (Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    val n = NotificationCompat.Builder(ctx, "updates")
+        .setSmallIcon(R.mipmap.ic_launcher)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setAutoCancel(true)
+        .build()
+    nm.notify(id, n)
+}
+
 @Composable
-fun App() {
+fun Root() {
     val context = LocalContext.current
+    val activity = context as ComponentActivity
     val app = remember { AppState() }
     val scope = rememberCoroutineScope()
+    var onboarded by remember { mutableStateOf(Api.onboarded) }
     var tab by remember { mutableStateOf(0) }
-    var donorId by remember { mutableStateOf("D-001") }
+    var selectedRid by remember { mutableStateOf<String?>(null) }
     var voice by remember { mutableStateOf<VoiceClient?>(null) }
     var donorVoice by remember { mutableStateOf<VoiceClient?>(null) }
-    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val lastStates = remember { mutableMapOf<String, String>() }
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) pendingAction?.invoke() else app.message = "Microphone permission is needed for voice calls."
-        pendingAction = null
+        if (granted) pending?.invoke() else app.message = "Microphone permission is needed for voice calls."
+        pending = null
     }
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     fun withMic(action: () -> Unit) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            action()
-        } else {
-            pendingAction = action
-            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) action()
+        else { pending = action; micPermission.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+
+    fun refreshDetail() {
+        val rid = selectedRid ?: return
+        scope.launch {
+            val d = withContext(Dispatchers.IO) { try { JSONObject(Api.get("/requests/${Api.enc(rid)}")) } catch (e: Exception) { null } }
+            if (d != null && d.optString("status") == "ok") app.detail = d
         }
     }
 
@@ -143,17 +155,11 @@ fun App() {
         val me = if (donor) "Donor (you)" else "You"
         val agent = if (donor) "8Drops → donor" else "8Drops"
         when (m.optString("type")) {
-            "open" -> app.status = if (donor) "Donor call in progress" else "In call with 8Drops"
+            "open" -> app.status = if (donor) "Donor call" else "On call"
             "user_caption" -> app.caption(if (donor) "du" else "u", me, m.optString("text"), m.optBoolean("finished"))
             "agent_caption" -> app.caption(if (donor) "da" else "a", agent, m.optString("text"), m.optBoolean("finished"))
-            "interrupted" -> app.add("•", "interrupted (barge-in)")
             "latency" -> app.latency = "${m.optInt("ms")} ms"
-            "tool_call" -> app.add("•", "→ ${m.optString("name")}")
-            "tool_result" -> {
-                val r = m.optJSONObject("response")
-                val ok = r?.optString("status") == "ok"
-                app.add("•", "← ${m.optString("name")} ${if (ok) "✓" else "✗ " + (r?.optString("error_code") ?: "")}")
-            }
+            "tool_result" -> refreshDetail()
             "confirm_needed" -> {
                 app.confirmPhrase = m.optString("phrase")
                 app.confirmInfo = ""
@@ -164,9 +170,9 @@ fun App() {
             "confirm_result" -> {
                 val heard = m.optString("heard")
                 when (m.optString("status")) {
-                    "confirmed" -> { app.confirmDone = true; app.confirmInfo = "✓ Approved · heard \"$heard\""; voice?.confirmPending = false }
-                    "cancelled" -> { app.confirmInfo = "Cancelled: nothing was done"; app.confirmPhrase = null; voice?.confirmPending = false }
-                    else -> app.confirmInfo = "✗ ${m.optString("reason")} · heard \"$heard\""
+                    "confirmed" -> { app.confirmDone = true; app.confirmInfo = "Approved · heard \"$heard\""; voice?.confirmPending = false }
+                    "cancelled" -> { app.confirmInfo = "Cancelled. Nothing was done."; app.confirmPhrase = null; voice?.confirmPending = false }
+                    else -> app.confirmInfo = "Not accepted (${m.optString("reason")}) · heard \"$heard\""
                 }
             }
             "error" -> app.add("•", "Error: ${m.optString("message")}")
@@ -176,271 +182,149 @@ fun App() {
     fun startCall() = withMic {
         if (donorVoice != null) { app.message = "End the donor call first."; return@withMic }
         val id = "call-" + System.currentTimeMillis().toString(36)
+        val lang = app.profile.optString("language")
         val v = VoiceClient(context,
-            onEvent = { m -> (context as ComponentActivity).runOnUiThread { handle(m, false) } },
-            onClosed = { why -> (context as ComponentActivity).runOnUiThread { app.inCall = false; app.status = why; voice = null } })
+            onEvent = { m -> activity.runOnUiThread { handle(m, false) } },
+            onClosed = { why -> activity.runOnUiThread { app.inCall = false; app.status = "Ready"; voice = null; if (why.startsWith("Connection")) app.message = why } })
         voice = v
         app.inCall = true
         app.status = "Connecting…"
-        v.start(Api.wsUrl("/ws/$id?user=${Api.enc(Api.user)}"))
+        tab = 1
+        v.start(Api.wsUrl("/ws/$id?user=${Api.enc(Api.user)}&lang=${Api.enc(lang)}"))
     }
 
     fun startDonorCall(appointmentId: String) = withMic {
-        if (voice != null) { app.message = "End your 8Drops call first (or answer on another device)."; return@withMic }
+        if (voice != null) { app.message = "End your 8Drops call first."; return@withMic }
         val id = "dcall-" + System.currentTimeMillis().toString(36)
         val v = VoiceClient(context,
-            onEvent = { m -> (context as ComponentActivity).runOnUiThread { handle(m, true) } },
-            onClosed = { why -> (context as ComponentActivity).runOnUiThread { app.inDonorCall = false; app.status = why; donorVoice = null } })
+            onEvent = { m -> activity.runOnUiThread { handle(m, true) } },
+            onClosed = { _ -> activity.runOnUiThread { app.inDonorCall = false; app.status = "Ready"; donorVoice = null } })
         donorVoice = v
         app.inDonorCall = true
-        app.status = "Connecting donor call…"
-        tab = 0
+        app.status = "Connecting…"
+        tab = 1
         v.start(Api.wsUrl("/ws/donor/$id?appointment=${Api.enc(appointmentId)}"))
     }
 
-    fun post(path: String, body: JSONObject? = null) {
+    fun post(path: String, body: JSONObject? = null, after: (String) -> Unit = {}) {
         scope.launch {
-            val r = withContext(Dispatchers.IO) { try { Api.post(path, body) } catch (e: Exception) { "Error: ${e.message}" } }
-            app.message = r.take(300)
+            val r = withContext(Dispatchers.IO) { try { Api.post(path, body) } catch (e: Exception) { "" } }
+            after(r)
         }
     }
 
-    // Poll the server every 2 seconds.
-    LaunchedEffect(Unit) {
+    // Live updates: poll the server every 3 seconds and notify on status changes.
+    LaunchedEffect(onboarded) {
+        if (!onboarded) return@LaunchedEffect
+        try { app.profile = withContext(Dispatchers.IO) { JSONObject(Api.get("/profile")) } } catch (e: Exception) { }
+        var tick = 0
         while (true) {
-            val result = withContext(Dispatchers.IO) {
+            val data = withContext(Dispatchers.IO) {
                 try {
-                    Triple(JSONObject(Api.get("/state")), JSONArray(Api.get("/donor/invitations")),
-                        JSONObject(Api.get("/donor/${Api.enc(donorId)}")))
+                    val reqs = JSONArray(Api.get("/requests"))
+                    val me = JSONObject(Api.get("/me/donor"))
+                    val inv = JSONArray(Api.get("/donor/invitations"))
+                    val net = if (tick % 5 == 0) JSONArray(Api.get("/network")) else null
+                    arrayOf<Any?>(reqs, me, inv, net)
                 } catch (e: Exception) { null }
             }
-            if (result != null) {
-                app.state = result.first
-                app.invites = result.second
-                app.donorView = result.third
-                val lat = result.first.optJSONObject("latency_ms")
-                if (lat != null && !lat.isNull("median")) app.latency = "${lat.optInt("last")} ms (median ${lat.optInt("median")})"
-            } else if (app.message.isEmpty()) {
-                app.message = "Cannot reach the server at ${Api.base}. Check Settings."
-            }
-            delay(2000)
-        }
-    }
-
-    Column(Modifier.fillMaxSize().padding(12.dp)) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("8", color = Red, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Drops", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.padding(6.dp))
-            Text("${app.status} · ${app.latency}", color = Muted, fontSize = 12.sp)
-        }
-        Text("Prototype · synthetic data only", color = Red, fontSize = 11.sp)
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Talk", "Status", "Donor", "Settings").forEachIndexed { i, label ->
-                if (tab == i) Button(onClick = { tab = i }) { Text(label, fontSize = 12.sp) }
-                else OutlinedButton(onClick = { tab = i }) { Text(label, fontSize = 12.sp) }
-            }
-        }
-        if (app.message.isNotEmpty()) {
-            Text(app.message, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
-        }
-        when (tab) {
-            0 -> TalkScreen(app, onStart = { startCall() },
-                onEnd = { voice?.stop(); donorVoice?.stop() },
-                onSend = { t -> voice?.sendText(t); app.add("You (typed)", t) })
-            1 -> StatusScreen(app)
-            2 -> DonorScreen(app, donorId, onDonorId = { donorId = it },
-                onAnswer = { startDonorCall(it) },
-                onReply = { apt, will, share -> post("/donor/reply/$apt?will_donate=$will&share_contact=$share") })
-            3 -> SettingsScreen(app, onSave = { base, token, user ->
-                Api.base = base.trim(); Api.token = token.trim(); Api.user = user.trim()
-                context.getSharedPreferences("8drops", android.content.Context.MODE_PRIVATE).edit()
-                    .putString("base", Api.base).putString("token", Api.token).putString("user", Api.user).apply()
-                app.message = "Saved."
-            }, onProfile = { name, phone -> post("/profile", JSONObject().put("name", name).put("phone", phone)) },
-                onReset = { post("/demo/reset") })
-        }
-    }
-}
-
-@Composable
-fun TalkScreen(app: AppState, onStart: () -> Unit, onEnd: () -> Unit, onSend: (String) -> Unit) {
-    var typed by remember { mutableStateOf("") }
-    var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(app.confirmUntil) {
-        while (SystemClock.elapsedRealtime() < app.confirmUntil + 1000) { now = SystemClock.elapsedRealtime(); delay(500) }
-    }
-    Column(Modifier.fillMaxSize()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!app.inCall && !app.inDonorCall) {
-                Button(onClick = onStart, modifier = Modifier.height(52.dp)) { Text("🎙  Start voice call", fontSize = 16.sp) }
+            if (data == null) {
+                app.online = false
             } else {
-                Button(onClick = onEnd, colors = ButtonDefaults.buttonColors(containerColor = Color.DarkGray),
-                    modifier = Modifier.height(52.dp)) { Text("End call", fontSize = 16.sp) }
+                app.online = true
+                val reqs = data[0] as JSONArray
+                app.requests = reqs
+                app.me = data[1] as JSONObject
+                app.invites = data[2] as JSONArray
+                (data[3] as JSONArray?)?.let { app.network = it }
+                for (i in 0 until reqs.length()) {
+                    val r = reqs.getJSONObject(i)
+                    val id = r.optString("id")
+                    val st = r.optString("state")
+                    val before = lastStates[id]
+                    if (before != null && before != st) {
+                        notifyUser(context, id.hashCode(), "8Drops · ${r.optString("group")} ${r.optString("component")}",
+                            "Status: ${stateLabel(st, 0)} · ${r.optInt("covered")} of ${r.optInt("prescribed")} allocated")
+                    }
+                    lastStates[id] = st
+                }
+                val myInv = (data[1] as JSONObject).optJSONArray("invitations")
+                if (myInv != null && myInv.length() > 0 && lastStates["__inv"] != myInv.length().toString()) {
+                    notifyUser(context, 8, "Someone needs your blood group", "Open 8Drops to answer.")
+                }
+                lastStates["__inv"] = (myInv?.length() ?: 0).toString()
+                refreshDetail()
             }
+            tick++
+            delay(3000)
         }
-        Text("Use headphones if you can. Speak English, Hindi, Telugu or a mix.", color = Muted, fontSize = 11.sp)
-        val phrase = app.confirmPhrase
-        if (phrase != null) {
-            val left = ((app.confirmUntil - now) / 1000).coerceAtLeast(0)
-            Card(colors = CardDefaults.cardColors(containerColor = if (app.confirmDone) LightGreen else Tint),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(if (app.confirmDone) "Approved" else "Needs your approval · ${left}s", color = Muted, fontSize = 12.sp)
-                    if (!app.confirmDone) Text("Just say:", fontSize = 14.sp)
-                    Text("\"$phrase\"", fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                        color = if (app.confirmDone) Green else Red)
-                    if (app.confirmInfo.isNotEmpty()) Text(app.confirmInfo, fontSize = 12.sp, color = Muted)
+    }
+
+    if (!onboarded) {
+        OnboardingScreen(onDone = { name, phone, city, language, server ->
+            Api.base = server.trim().ifEmpty { Api.base }
+            Api.save(context)
+            post("/profile", JSONObject().put("name", name).put("phone", phone).put("city", city).put("language", language)) {
+                activity.runOnUiThread {
+                    Api.onboarded = true
+                    Api.save(context)
+                    onboarded = true
+                    if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
-        }
-        val listState = rememberLazyListState()
-        LaunchedEffect(app.log.size) { if (app.log.isNotEmpty()) listState.animateScrollToItem(app.log.size - 1) }
-        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()
-            .background(Color(0xFFF5F6F8), RoundedCornerShape(10.dp)).padding(8.dp)) {
-            items(app.log) { line ->
-                val color = when {
-                    line.who == "•" -> Muted
-                    line.who.startsWith("8Drops") -> Red
-                    else -> Color.Black
-                }
-                Text(if (line.who == "•") line.text else "${line.who}: ${line.text}", color = color,
-                    fontSize = if (line.who == "•") 11.sp else 15.sp, modifier = Modifier.padding(vertical = 3.dp))
+        }, testServer = { url, done ->
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { Api.ping(url) }
+                done(ok)
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(value = typed, onValueChange = { typed = it }, modifier = Modifier.weight(1f),
-                placeholder = { Text("…or type") }, singleLine = true)
-            Button(onClick = { if (typed.isNotBlank() && app.inCall) { onSend(typed); typed = "" } }) { Text("Send") }
-        }
+        })
+        return
     }
-}
 
-@Composable
-fun StatusScreen(app: AppState) {
-    val s = app.state
-    val reqs = s?.optJSONArray("requests") ?: JSONArray()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        if (reqs.length() == 0) Text("No requests yet. Start a voice call and describe what is needed.", color = Muted)
-        for (i in 0 until reqs.length()) {
-            val r = reqs.getJSONObject(i)
-            Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("${r.optString("group")} ${r.optString("component")} × ${r.optInt("prescribed")}",
-                        fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("${r.optString("id")} · ${r.optString("state").replace('_', ' ')} · by ${r.optString("deadline_local")}",
-                        color = Muted, fontSize = 12.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                        Stat("covered", r.optInt("covered"))
-                        Stat("still needed", r.optInt("outstanding"))
-                    }
-                    val allocs = r.optJSONArray("allocations") ?: JSONArray()
-                    for (j in 0 until allocs.length()) {
-                        val a = allocs.getJSONObject(j)
-                        Text("Unit ${a.optString("unit_id")}: ${a.optString("status")}", fontSize = 13.sp)
-                    }
-                    val appts = r.optJSONArray("appointments") ?: JSONArray()
-                    for (j in 0 until appts.length()) {
-                        val a = appts.getJSONObject(j)
-                        Text("Donor ${a.optString("first_name")}: ${a.optString("state")}", fontSize = 13.sp)
-                    }
-                    val cons = r.optJSONArray("connections") ?: JSONArray()
-                    for (j in 0 until cons.length()) {
-                        val c = cons.getJSONObject(j)
-                        ContactCard("${c.optString("donor_name")} · ${c.optString("donor_phone")}",
-                            "Donor ${c.optString("donor_id")} agreed to donate and to share contacts.")
-                    }
+    BackHandler(enabled = selectedRid != null || tab != 0) {
+        if (selectedRid != null) { selectedRid = null; app.detail = null } else tab = 0
+    }
+
+    Scaffold(bottomBar = {
+        NavigationBar {
+            listOf("🏠" to "Home", "🎙" to "Talk", "📋" to "Requests", "🩸" to "Donate", "👤" to "Profile")
+                .forEachIndexed { i, (icon, label) ->
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i; if (i != 2) selectedRid = null },
+                        icon = { Text(icon) }, label = { Text(label) })
                 }
+        }
+    }) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (tab) {
+                0 -> HomeScreen(app, onTalk = { startCall() }, onOpen = { rid -> selectedRid = rid; tab = 2; refreshDetail() })
+                1 -> TalkScreen(app, onStart = { startCall() }, onEnd = { voice?.stop(); donorVoice?.stop() },
+                    onSend = { t -> voice?.sendText(t); app.add("You (typed)", t) })
+                2 -> if (selectedRid == null) RequestsScreen(app, onOpen = { rid -> selectedRid = rid; app.detail = null; refreshDetail() })
+                     else RequestDetailScreen(app, onBack = { selectedRid = null; app.detail = null },
+                        onCancel = { rid -> post("/requests/${Api.enc(rid)}/cancel") { activity.runOnUiThread { refreshDetail() } } })
+                3 -> DonateScreen(app, onAnswer = { startDonorCall(it) },
+                    onReply = { apt, will, share -> post("/donor/reply/$apt?will_donate=$will&share_contact=$share") })
+                4 -> ProfileScreen(app, onSave = { body ->
+                    post("/profile", body) { r -> activity.runOnUiThread {
+                        try { app.profile = JSONObject(r); app.message = app.profile.optString("warning").ifEmpty { "Saved" } } catch (e: Exception) { app.message = "Could not save" }
+                    } }
+                }, onServer = { url -> Api.base = url.trim(); Api.save(context); app.message = "Server saved" },
+                    onReset = { post("/demo/reset") { activity.runOnUiThread {
+                        Api.newUser(); Api.onboarded = false; Api.save(context); onboarded = false; tab = 0
+                    } } })
             }
         }
     }
 }
 
-@Composable
-fun Stat(label: String, value: Int) {
-    Column {
-        Text("$value", color = Red, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Muted, fontSize = 11.sp)
-    }
-}
-
-@Composable
-fun ContactCard(title: String, subtitle: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = LightGreen), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(Modifier.padding(10.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(subtitle, fontSize = 12.sp)
-            Text("Donation happens at a licensed blood centre after screening. No payment may be asked for or offered.",
-                fontSize = 11.sp, color = Muted)
-        }
-    }
-}
-
-@Composable
-fun DonorScreen(app: AppState, donorId: String, onDonorId: (String) -> Unit, onAnswer: (String) -> Unit,
-                onReply: (String, Boolean, Boolean) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Use this tab on the donor's phone.", color = Muted, fontSize = 12.sp)
-        OutlinedTextField(value = donorId, onValueChange = onDonorId, label = { Text("I am donor (e.g. D-001)") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        var ringing = 0
-        for (i in 0 until app.invites.length()) {
-            val inv = app.invites.getJSONObject(i)
-            if (inv.optString("donor_id") != donorId.trim()) continue
-            ringing++
-            val apt = inv.optString("appointment_id")
-            Card(colors = CardDefaults.cardColors(containerColor = Tint), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("📞 8Drops is calling ${inv.optString("first_name")}", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("Someone needs ${inv.optString("abo_rh")} blood (${inv.optString("request_id")})", fontSize = 13.sp)
-                    Button(onClick = { onAnswer(apt) }, colors = ButtonDefaults.buttonColors(containerColor = Green),
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Answer by voice") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { onReply(apt, true, true) }) { Text("Yes + share", fontSize = 12.sp) }
-                        OutlinedButton(onClick = { onReply(apt, true, false) }) { Text("Yes only", fontSize = 12.sp) }
-                        OutlinedButton(onClick = { onReply(apt, false, false) }) { Text("No", fontSize = 12.sp) }
-                    }
-                }
-            }
-        }
-        if (ringing == 0) Text("No invitations for $donorId right now.", color = Muted, modifier = Modifier.padding(vertical = 8.dp))
-        val contacts = app.donorView?.optJSONArray("contacts") ?: JSONArray()
-        if (contacts.length() > 0) Text("Families you are connected with", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-        for (i in 0 until contacts.length()) {
-            val c = contacts.getJSONObject(i)
-            ContactCard("${c.optString("requester_name")} · ${c.optString("requester_phone")}",
-                "For ${c.optString("request_id")} at ${c.optString("hospital")}")
-        }
-    }
-}
-
-@Composable
-fun SettingsScreen(app: AppState, onSave: (String, String, String) -> Unit, onProfile: (String, String) -> Unit,
-                   onReset: () -> Unit) {
-    var base by remember { mutableStateOf(Api.base) }
-    var token by remember { mutableStateOf(Api.token) }
-    var user by remember { mutableStateOf(Api.user) }
-    val prof = app.state?.optJSONObject("profile")
-    var name by remember { mutableStateOf(prof?.optString("contact_name") ?: "") }
-    var phone by remember { mutableStateOf(prof?.optString("contact_phone") ?: "") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Server", fontWeight = FontWeight.Bold)
-        OutlinedTextField(value = base, onValueChange = { base = it }, label = { Text("Server URL") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth())
-        Text("Emulator: http://10.0.2.2:5050 · Phone: http://<PC Wi-Fi IP>:5050", color = Muted, fontSize = 11.sp)
-        OutlinedTextField(value = token, onValueChange = { token = it }, label = { Text("Demo token") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = user, onValueChange = { user = it }, label = { Text("User id") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth())
-        Button(onClick = { onSave(base, token, user) }) { Text("Save settings") }
-        Spacer(Modifier.height(8.dp))
-        Text("My contact card (shared only if I and the donor both agree)", fontWeight = FontWeight.Bold)
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone (use a test number)") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { onProfile(name, phone) }) { Text("Save contact card") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onReset) { Text("Reset demo data") }
-    }
+fun stateLabel(state: String, held: Int): String = when {
+    held > 0 && state in listOf("active", "reopened", "partially_covered") -> "Units blocked · approve"
+    state == "active" -> "Searching"
+    state == "partially_covered" -> "Partly covered"
+    state == "fully_covered" -> "Fully covered"
+    state == "reopened" -> "Needs more"
+    state == "escalated" -> "Escalated"
+    state == "cancelled" -> "Cancelled"
+    state == "accepted_closed" -> "Completed"
+    else -> state.replace('_', ' ')
 }

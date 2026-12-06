@@ -12,18 +12,34 @@ android {
         applicationId = "com.eightdrops.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.3-prototype"
+        versionCode = 2
+        versionName = "1.0.0"
+    }
+    signingConfigs {
+        // Prototype signing key kept in this private repository so every build can update the
+        // installed app. Before any Play Store release, create a new key and store it in GitHub Secrets.
+        create("release") {
+            storeFile = file("../signing/8drops-release.jks")
+            storePassword = "8drops-proto-2026"
+            keyAlias = "8drops"
+            keyPassword = "8drops-proto-2026"
+        }
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {

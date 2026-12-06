@@ -20,11 +20,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - name: Build debug APK
+      - name: Build signed release APK
         run: |
           set -o pipefail
-          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
-          cp app/build/outputs/apk/debug/app-debug.apk 8Drops.apk
+          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          cp app/build/outputs/apk/release/app-release.apk 8Drops.apk
       - uses: actions/upload-artifact@v4
         with:
           name: 8Drops-apk
