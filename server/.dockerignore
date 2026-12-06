@@ -1,0 +1,8 @@
+.env
+data/
+noise_fixtures/
+__pycache__/
+*.pyc
+.venv/
+tests/
+recordings/*.wav
