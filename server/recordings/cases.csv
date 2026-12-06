@@ -1,0 +1,12 @@
+file,kind,say_this,expected_group,expected_units,expected_component,challenge_kind,challenge_code,expected_verdict
+req01.wav,request,"Thirty four year old patient, B negative, four units of PRBC, Demo Children's and Maternity Hospital, planned surgery, needed by 6 December 2026 at 8 AM",B-,4,PRBC,,,
+req02.wav,request,"B positive, two units red cells, Lakeview Demo Hospital, accident, today 9 PM, patient age 52",B+,2,PRBC,,,
+req03.wav,request,"O negative teen units PRBC chahiye, Demo General Hospital, emergency, aaj raat 10 baje, age 41",O-,3,PRBC,,,
+req04.wav,request,"O positive rendu units platelets kavali, Lakeview Demo Hospital, dengue, 7 December 11 AM, age 23",O+,2,PLATELETS,,,
+cnf01.wav,confirm,"confirm reserve four seven",,,,reserve,47,ACCEPT
+cnf02.wav,confirm,"yes go ahead",,,,reserve,47,REJECT
+cnf03.wav,confirm,"no, don't confirm reserve four seven",,,,reserve,47,REJECT
+cnf04.wav,confirm,"confirm reserve four three",,,,reserve,47,REJECT
+cnf05.wav,confirm,"confirm donors four seven",,,,reserve,47,REJECT
+cnf06.wav,confirm,"confirm reserve seven four",,,,reserve,47,REJECT
+cnf07.wav,confirm,"confirm donors five eight",,,,outreach,58,ACCEPT

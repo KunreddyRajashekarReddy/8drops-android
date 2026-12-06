@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#B3122E">
+<title>8Drops · blood, fast</title>
+<link rel="icon" href="/static/favicon.png">
+<style>
+  :root { --red:#B3122E; --red2:#8E0E25; --ink:#16161A; --muted:#5A5F67; --line:#E6E7EB; --bg:#F6F6F8; --card:#fff; --tint:#FBECEE; --ok:#1F7A4D; --okt:#E7F4EC; --amber:#9A6200; --ambt:#FFF4DE; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:12px; padding:10px 20px; background:#fff; border-bottom:1px solid var(--line); }
+  header img { width:34px; height:34px; border-radius:9px; }
+  header .brand { font-weight:800; font-size:20px; } header .brand span { color:var(--red); }
+  nav { display:flex; gap:4px; margin-left:16px; flex-wrap:wrap; }
+  nav button { border:0; background:none; padding:8px 12px; border-radius:999px; font:inherit; color:var(--muted); cursor:pointer; }
+  nav button.on { background:var(--tint); color:var(--red); font-weight:600; }
+  .right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  .chip { font-size:12px; padding:4px 10px; border-radius:999px; background:var(--bg); color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:18px 20px 60px; }
+  .view { display:none; } .view.on { display:block; }
+  h1 { font-size:24px; margin:4px 0 14px; } h2 { font-size:16px; margin:0 0 10px; } h3 { font-size:13px; color:var(--muted); margin:16px 0 6px; font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .stat b { display:block; font-size:28px; color:var(--red); } .stat span { color:var(--muted); font-size:13px; }
+  button.btn, .btn { font:inherit; padding:10px 16px; border-radius:12px; border:1px solid var(--line); background:#fff; cursor:pointer; min-height:42px; }
+  .btn.primary { background:var(--red); color:#fff; border-color:var(--red); } .btn.primary:hover { background:var(--red2); }
+  .btn.ok { background:var(--ok); color:#fff; border-color:var(--ok); } .btn.small { padding:5px 10px; min-height:30px; font-size:13px; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .hero { background:linear-gradient(135deg,var(--red),#D6334F); color:#fff; border-radius:18px; padding:22px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .hero h1 { color:#fff; margin:0 0 4px; } .hero p { margin:0; opacity:.9; } .hero .btn { background:#fff; color:var(--red); border:0; font-weight:700; }
+  input, select { font:inherit; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#fff; min-height:42px; width:100%; }
+  label { font-size:13px; color:var(--muted); display:block; margin-bottom:10px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .badge { font-size:12px; padding:3px 9px; border-radius:999px; font-weight:600; background:var(--bg); color:var(--muted); white-space:nowrap; }
+  .b-active, .b-partially_covered, .b-reopened, .b-verification_pending { background:var(--ambt); color:var(--amber); }
+  .b-fully_covered, .b-accepted_closed { background:var(--okt); color:var(--ok); }
+  .b-escalated { background:var(--tint); color:var(--red); } .b-cancelled { background:#EEE; color:#777; }
+  .bar { height:8px; background:var(--bg); border-radius:99px; overflow:hidden; margin:8px 0 4px; } .bar i { display:block; height:100%; background:var(--ok); }
+  .req { cursor:pointer; } .req:hover { border-color:#CDD0D6; }
+  #log { height:380px; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; font-size:15px; }
+  .msg { margin:8px 0; line-height:1.4; } .msg.agent { color:var(--red); } .msg.donor { color:#1B4F8F; } .msg.sys { font-size:12px; color:var(--muted); font-family:ui-monospace,Consolas,monospace; }
+  #confirmCard { display:none; border:2px solid var(--red); background:#fff; border-radius:14px; padding:14px; margin-bottom:10px; }
+  #confirmCard.done { border-color:var(--ok); background:var(--okt); }
+  .phrase { font-size:24px; font-weight:800; margin:4px 0 8px; }
+  .contact { background:var(--okt); border:1px solid #BFE3CC; border-radius:12px; padding:12px; margin:8px 0; }
+  .timeline div { padding:6px 0 6px 14px; border-left:2px solid var(--line); font-size:14px; } .timeline small { color:var(--muted); display:block; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); vertical-align:top; } th { color:var(--muted); font-weight:600; }
+  .langs { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; } .langs button { padding:14px; font-size:16px; }
+  .langs button.on { border-color:var(--red); background:var(--tint); color:var(--red); font-weight:700; }
+  #onboard { position:fixed; inset:0; background:rgba(22,22,26,.55); display:none; align-items:center; justify-content:center; z-index:20; padding:16px; }
+  #onboard .card { max-width:560px; width:100%; padding:22px; }
+  .muted { color:var(--muted); font-size:13px; } .inv { display:flex; gap:8px; flex-wrap:wrap; align-items:center; background:var(--tint); border-radius:12px; padding:10px; margin:8px 0; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:20px; }
+  details summary { cursor:pointer; color:var(--muted); }
+  @media (max-width:760px) { nav { margin-left:0; order:3; width:100%; overflow-x:auto; flex-wrap:nowrap; } header { flex-wrap:wrap; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="/static/logo.png" alt="8Drops logo">
+  <div class="brand"><span>8</span>Drops</div>
+  <nav id="nav">
+    <button data-v="home" class="on">Home</button><button data-v="talk">Talk</button><button data-v="requests">Requests</button>
+    <button data-v="network">Network</button><button data-v="donate">Donate</button><button data-v="profile">Profile</button>
+  </nav>
+  <div class="right"><span class="chip" id="status">Ready</span><span class="chip" id="lat" title="Voice response time">–</span></div>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section class="view on" id="v-home">
+    <div class="hero">
+      <div style="flex:1 1 280px">
+        <h1 id="hello">Namaste</h1>
+        <p>Tell 8Drops what the doctor prescribed. We check every connected blood bank, block the best units for you, and keep you updated.</p>
+      </div>
+      <button class="btn" id="homeTalk">🎙 Request blood by voice</button>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card stat"><b id="s-open">0</b><span>open requests</span></div>
+      <div class="card stat"><b id="s-alloc">0</b><span>units allocated</span></div>
+      <div class="card stat"><b id="s-held">0</b><span>units blocked for you</span></div>
+      <div class="card stat"><b id="s-net">0</b><span>units available in the network</span></div>
+    </div>
+    <h3>Latest request</h3>
+    <div id="latest" class="muted">No requests yet.</div>
+  </section>
+
+  <!-- TALK -->
+  <section class="view" id="v-talk">
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn primary" id="start">🎙 Start voice call</button>
+      <button class="btn" id="stop" disabled>End call</button>
+      <span class="chip" id="langChip">Language: –</span>
+    </div>
+    <div id="confirmCard" role="region" aria-label="Approval needed">
+      <div class="muted">Needs your approval · valid for <b id="ttl">90</b> s</div>
+      <div>Just say:</div>
+      <div class="phrase" id="phrase"></div>
+      <div class="row"><button id="holdBtn" class="btn small">Or hold here and say it</button>
+        <input id="typedPhrase" placeholder="or type it" style="flex:1;width:auto"><button id="typedConfirm" class="btn small">Send</button></div>
+      <div id="confirmResult" class="muted"></div>
+    </div>
+    <div id="log" aria-live="polite"><div class="msg sys">Tap "Start voice call". 8Drops will greet you in your language.</div></div>
+    <div class="row" style="margin-top:8px"><input id="typed" placeholder="…or type a message" style="flex:1;width:auto"><button class="btn" id="send">Send</button></div>
+    <p class="muted">Headphones work best. While a code is waiting, the mic pauses whenever 8Drops is speaking.</p>
+  </section>
+
+  <!-- REQUESTS -->
+  <section class="view" id="v-requests">
+    <h1>My requests</h1>
+    <div class="grid" id="reqList"></div>
+    <div id="reqDetail" class="card" style="display:none;margin-top:14px"></div>
+  </section>
+
+  <!-- NETWORK -->
+  <section class="view" id="v-network">
+    <h1>Connected network</h1>
+    <p class="muted">Live tested stock across partner blood centres and hospitals. Blocked units are held for requests and cannot be taken by anyone else.</p>
+    <div class="card"><table><thead><tr><th>Facility</th><th>Type</th><th>Red cells by group</th><th>Available</th><th>Blocked</th></tr></thead><tbody id="netBody"></tbody></table></div>
+  </section>
+
+  <!-- DONATE -->
+  <section class="view" id="v-donate">
+    <h1>Donate</h1>
+    <div id="donorMe" class="card"></div>
+    <details style="margin-top:14px"><summary>Demo: other donors' phones</summary><div id="invites"></div>
+      <button class="btn small" id="endDonor" disabled>End donor call</button></details>
+  </section>
+
+  <!-- PROFILE -->
+  <section class="view" id="v-profile">
+    <h1>Personal info</h1>
+    <div class="card">
+      <div class="grid">
+        <label>Full name<input id="p-name"></label>
+        <label>Phone<input id="p-phone" placeholder="+91…"></label>
+        <label>Email<input id="p-email"></label>
+        <label>City<input id="p-city" placeholder="Hyderabad"></label>
+        <label>Age<input id="p-age" type="number" min="0" max="120"></label>
+        <label>Gender<select id="p-gender"><option></option><option>Female</option><option>Male</option><option>Other</option><option>Prefer not to say</option></select></label>
+        <label>Your blood group<select id="p-group"><option></option><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option></select></label>
+        <label>Preferred language<select id="p-lang"></select></label>
+        <label>Emergency contact<input id="p-emer" placeholder="Name and phone"></label>
+        <label>Last blood donation<input id="p-last" type="date"></label>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="p-donor" style="width:auto;min-height:0"> I want to be a blood donor (8Drops may call me when someone nearby needs my group)</label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="p-conf" style="width:auto;min-height:0"> My blood group is confirmed by a lab report</label>
+      <div class="row"><button class="btn primary" id="p-save">Save</button><span id="p-msg" class="muted"></span></div>
+      <p class="muted">Your name and phone are shared with a donor only when you and the donor both agree.</p>
+    </div>
+    <details style="margin-top:14px"><summary>Advanced</summary>
+      <div class="card" style="margin-top:8px">
+        <div class="row"><label style="flex:1">Demo token<input id="token"></label><button class="btn small" id="reset">Reset demo data</button></div>
+        <h3>Simulate blood-centre events</h3>
+        <div class="row"><input id="unitId" placeholder="Unit id" style="width:180px"><select id="unitEvent" style="width:200px">
+          <option value="crossmatch-fail">crossmatch fail</option><option value="recall">recall</option>
+          <option value="confirm-stock">live stock confirmed</option><option value="tested">testing complete</option></select>
+          <button class="btn small" id="unitGo">Apply</button><button class="btn small" id="recClip">Record test clip</button></div>
+        <div id="eventResult" class="muted"></div>
+        <h3>Audit log</h3><div id="audit" class="muted" style="max-height:200px;overflow:auto;font-size:12px"></div>
+      </div>
+    </details>
+  </section>
+</main>
+<footer>8Drops · demo network with simulated stock · in an emergency, alert hospital staff or call 108</footer>
+
+<!-- ONBOARDING -->
+<div id="onboard"><div class="card">
+  <div class="row"><img src="/static/logo.png" alt="" style="width:44px;border-radius:10px"><h1 style="margin:0">Welcome to 8Drops</h1></div>
+  <div id="ob1"><h3>Which language are you most comfortable with?</h3><div class="langs" id="obLangs"></div></div>
+  <div id="ob2" style="display:none"><h3>A few details so we can keep you updated</h3>
+    <label>Your name<input id="ob-name"></label><label>Phone<input id="ob-phone" placeholder="+91…"></label>
+    <label>City<input id="ob-city" value="Hyderabad"></label>
+    <button class="btn primary" id="obDone" style="width:100%">Continue</button></div>
+</div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LANGS = [["English","English"],["Hindi","हिन्दी"],["Telugu","తెలుగు"],["Tamil","தமிழ்"],["Kannada","ಕನ್ನಡ"],["Marathi","मराठी"],["Bengali","বাংলা"],["Malayalam","മലയാളം"],["Gujarati","ગુજરાતી"],["Urdu","اردو"]];
+if (location.hostname === "0.0.0.0") location.replace(location.href.replace("0.0.0.0", "localhost"));  // 0.0.0.0 is not a secure context
+const QP = new URLSearchParams(location.search); if (QP.get("user")) localStorage.setItem("8d-user", QP.get("user"));
+let USER = localStorage.getItem("8d-user"); if (!USER) { USER = "web-" + Math.random().toString(36).slice(2, 10); localStorage.setItem("8d-user", USER); }
+$("token").value = localStorage.getItem("8d-token") || "demo-8drops";
+$("token").onchange = () => localStorage.setItem("8d-token", $("token").value);
+const H = (x = {}) => ({ "x-demo-token": $("token").value, "x-session-id": USER, ...x });
+const api = async (path, opt = {}) => { const r = await fetch(path, { ...opt, headers: H(opt.headers || {}) }); return r.json(); };
+const post = (path, body) => api(path, { method: "POST", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+let PROFILE = {}, selected = null;
+
+// ---------------- navigation
+function show(v) { document.querySelectorAll(".view").forEach((e) => e.classList.toggle("on", e.id === "v-" + v)); document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); refresh(); }
+document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => show(b.dataset.v));
+$("homeTalk").onclick = () => { show("talk"); if (!ws) $("start").click(); };
+
+// ---------------- onboarding & profile
+LANGS.forEach(([en, native]) => {
+  const b = document.createElement("button"); b.className = "btn"; b.textContent = native === en ? en : `${native} · ${en}`;
+  b.onclick = () => { PROFILE.language = en; document.querySelectorAll("#obLangs button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); $("ob1").style.display = "none"; $("ob2").style.display = "block"; };
+  $("obLangs").appendChild(b);
+  const o = document.createElement("option"); o.value = en; o.textContent = native === en ? en : `${native} (${en})`; $("p-lang").appendChild(o);
+});
+$("obDone").onclick = async () => {
+  if (!$("ob-name").value.trim()) { $("ob-name").focus(); return; }
+  PROFILE = await post("/profile", { language: PROFILE.language, name: $("ob-name").value.trim(), phone: $("ob-phone").value.trim(), city: $("ob-city").value.trim() });
+  $("onboard").style.display = "none"; fillProfile(); refresh();
+};
+function fillProfile() {
+  const p = PROFILE; $("hello").textContent = p.name ? `Namaste, ${p.name.split(" ")[0]}` : "Namaste";
+  $("langChip").textContent = "Language: " + (p.language || "ask me");
+  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v ?? ""; };
+  set("p-name", p.name); set("p-phone", p.phone); set("p-email", p.email); set("p-city", p.city); set("p-age", p.age);
+  set("p-gender", p.gender); set("p-group", p.blood_group); set("p-lang", p.language); set("p-emer", p.emergency_contact); set("p-last", p.last_donation_date);
+  $("p-donor").checked = !!p.is_donor; $("p-conf").checked = !!p.group_confirmed;
+}
+$("p-save").onclick = async () => {
+  const body = { name: $("p-name").value, phone: $("p-phone").value, email: $("p-email").value, city: $("p-city").value, age: $("p-age").value,
+    gender: $("p-gender").value, blood_group: $("p-group").value, language: $("p-lang").value, emergency_contact: $("p-emer").value,
+    last_donation_date: $("p-last").value, is_donor: $("p-donor").checked, group_confirmed: $("p-conf").checked };
+  PROFILE = await post("/profile", body); $("p-msg").textContent = PROFILE.warning || ("Saved" + (PROFILE.donor_id ? ` · donor id ${PROFILE.donor_id}` : "")); fillProfile();
+};
+
+// ---------------- audio
+let ws = null, donorWs = null, audioCtx = null, worklet = null, playHead = 0, playing = [], lastPlayEnd = 0, mode = "idle", confirmBuf = [], clipBuf = [], current = null, ttlTimer = null;
+const workletCode = `class Cap extends AudioWorkletProcessor { constructor(){super();this.r=sampleRate/16000;this.p=0;this.b=[];}
+ process(i){const c=i[0][0];if(!c)return true;while(this.p<c.length){this.b.push(c[Math.floor(this.p)]);this.p+=this.r;}this.p-=c.length;
+ if(this.b.length>=1600){const o=new Int16Array(this.b.length);let s=0;for(let k=0;k<this.b.length;k++){const v=Math.max(-1,Math.min(1,this.b[k]));o[k]=v*0x7fff;s+=v*v;}
+ this.port.postMessage({pcm:o.buffer,rms:Math.sqrt(s/this.b.length)},[o.buffer]);this.b=[];}return true;}} registerProcessor("cap",Cap);`;
+async function ensureMic() {
+  if (worklet) return;
+  if (!window.isSecureContext || !window.AudioWorkletNode || !navigator.mediaDevices) {
+    throw new Error(`the browser blocks the microphone on ${location.origin}. Open http://localhost:${location.port || 80} on this PC instead (or use the Android app on your phone).`);
+  }
+  audioCtx = new AudioContext();
+  await audioCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([workletCode], { type: "application/javascript" })));
+  const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+  worklet = new AudioWorkletNode(audioCtx, "cap"); audioCtx.createMediaStreamSource(st).connect(worklet);
+  worklet.port.onmessage = (e) => onChunk(e.data.pcm, e.data.rms);
+}
+const agentSpeaking = () => playing.length > 0 || (audioCtx && audioCtx.currentTime < lastPlayEnd + 0.4);
+let speaking = false, quiet = 0;
+function onChunk(pcm, rms) {
+  if (mode === "confirm") { confirmBuf.push(new Int16Array(pcm)); return; }
+  if (mode === "clip") { clipBuf.push(new Int16Array(pcm)); return; }
+  const t = donorWs && donorWs.readyState === 1 ? donorWs : ws; if (!t || t.readyState !== 1) return;
+  if (t === ws && current && agentSpeaking()) return;
+  if (rms > 0.02) { speaking = true; quiet = 0; } else if (speaking && ++quiet >= 5) { speaking = false; quiet = 0; t.send(JSON.stringify({ type: "user_speech_end" })); }
+  t.send(pcm);
+}
+function play(buf) {
+  if (mode === "confirm") return; const i16 = new Int16Array(buf), f = new Float32Array(i16.length); for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 0x8000;
+  const b = audioCtx.createBuffer(1, f.length, 24000); b.copyToChannel(f, 0); const s = audioCtx.createBufferSource(); s.buffer = b; s.connect(audioCtx.destination);
+  playHead = Math.max(playHead, audioCtx.currentTime); s.start(playHead); playHead += b.duration; lastPlayEnd = playHead; playing.push(s); s.onended = () => { playing = playing.filter((x) => x !== s); };
+}
+function stopPlay() { playing.forEach((s) => { try { s.stop(); } catch (e) {} }); playing = []; playHead = 0; }
+function toWav(ch) { const n = ch.reduce((a, c) => a + c.length, 0), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf); const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+  let o = 44; ch.forEach((c) => { for (let i = 0; i < c.length; i++, o += 2) v.setInt16(o, c[i], true); }); return new Blob([buf], { type: "audio/wav" }); }
+const wsUrl = (p) => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${p}`;
+
+// ---------------- conversation log
+const lines = {};
+function log(cls, text) { const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text; $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight; return d; }
+function caption(key, prefix, cls, text, fin) { let el = lines[key]; if (!el) { el = log(cls, prefix); el.dataset.p = prefix; lines[key] = el; } if (fin) { el.textContent = el.dataset.p + text; lines[key] = null; } else el.textContent += text; }
+function handle(m, who) {
+  const me = who === "donor" ? "Donor (you): " : "You: ", ag = who === "donor" ? "8Drops → donor: " : "8Drops: ";
+  if (m.type === "user_caption") caption(who + "u", me, "", m.text, m.finished);
+  else if (m.type === "agent_caption") caption(who + "a", ag, who === "donor" ? "donor" : "agent", m.text, m.finished);
+  else if (m.type === "interrupted") { stopPlay(); lines[who + "a"] = null; }
+  else if (m.type === "latency") $("lat").textContent = m.ms + " ms";
+  else if (m.type === "tool_call") log("sys", "→ " + m.name);
+  else if (m.type === "tool_result") { const r = m.response || {}; log("sys", `← ${m.name} ${r.status === "ok" ? "✓" : "✗ " + (r.error_code || r.status)}`); refresh(); }
+  else if (m.type === "confirm_needed") showConfirm(m.aid, m.phrase, m.expires_in_seconds);
+  else if (m.type === "confirm_result") showResult(m);
+  else if (m.type === "turn_complete") lines[who + "a"] = null;
+  else if (m.type === "error") log("sys", "Error: " + m.message);
+}
+async function start() {
+  await ensureMic(); const id = "call-" + Math.random().toString(36).slice(2, 8);
+  ws = new WebSocket(wsUrl(`/ws/${id}?user=${encodeURIComponent(USER)}&token=${encodeURIComponent($("token").value)}&lang=${encodeURIComponent(PROFILE.language || "")}`));
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { $("status").textContent = "On call"; $("start").disabled = true; $("stop").disabled = false; };
+  ws.onclose = () => { $("status").textContent = "Ready"; $("start").disabled = false; $("stop").disabled = true; ws = null; };
+  ws.onmessage = (e) => { if (e.data instanceof ArrayBuffer) { if (!donorWs) play(e.data); return; } handle(JSON.parse(e.data), "req"); };
+}
+$("start").onclick = () => start().catch((e) => log("sys", "Could not start: " + e.message));
+$("stop").onclick = () => { if (ws) ws.close(); stopPlay(); };
+$("send").onclick = () => { const t = $("typed").value.trim(); if (t && ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: "text", text: t })); log("", "You (typed): " + t); $("typed").value = ""; } };
+$("typed").addEventListener("keydown", (e) => { if (e.key === "Enter") $("send").click(); });
+
+function showConfirm(aid, phrase, ttl) {
+  current = aid; $("phrase").textContent = `"${phrase}"`; $("confirmCard").className = ""; $("confirmCard").style.display = "block"; $("confirmResult").textContent = "";
+  let left = ttl; $("ttl").textContent = left; clearInterval(ttlTimer);
+  ttlTimer = setInterval(() => { left--; $("ttl").textContent = Math.max(0, left); if (left <= 0) { clearInterval(ttlTimer); current = null; $("confirmResult").textContent = "Timed out. Ask 8Drops to try again."; } }, 1000);
+}
+function showResult(j) {
+  const h = (j.heard || j.transcript) ? ` · heard "${j.heard || j.transcript}"` : "";
+  if (j.status === "confirmed") { $("confirmCard").className = "done"; $("confirmResult").textContent = "✓ Approved" + h; current = null; clearInterval(ttlTimer); setTimeout(() => $("confirmCard").style.display = "none", 3000); }
+  else if (j.status === "cancelled") { $("confirmResult").textContent = "Cancelled. Nothing was done."; current = null; clearInterval(ttlTimer); setTimeout(() => $("confirmCard").style.display = "none", 3000); }
+  else { $("confirmResult").textContent = `✗ ${j.reason || "not accepted"}${h}${j.attempts_left !== undefined ? ` · tries left ${j.attempts_left}` : ""}`; if (j.attempts_left === 0) current = null; }
+  refresh();
+}
+$("holdBtn").addEventListener("pointerdown", async (e) => { e.preventDefault(); if (!current) return; await ensureMic(); stopPlay(); confirmBuf = []; mode = "confirm"; $("holdBtn").textContent = "Listening… release"; });
+$("holdBtn").addEventListener("pointerup", async (e) => { e.preventDefault(); if (mode !== "confirm") return; mode = "idle"; $("holdBtn").textContent = "Or hold here and say it";
+  showResult(await (await fetch(`/confirm/${current}`, { method: "POST", headers: H({ "content-type": "audio/wav" }), body: toWav(confirmBuf) })).json()); });
+$("typedConfirm").onclick = async () => showResult(await post(`/confirm/${current}/text`, { text: $("typedPhrase").value }));
+
+// ---------------- requests dashboard
+const STATE = { active: "Searching", partially_covered: "Partly covered", fully_covered: "Fully covered", reopened: "Needs more", escalated: "Escalated", cancelled: "Cancelled", verification_pending: "Verifying", accepted_closed: "Completed" };
+const badge = (s, held) => `<span class="badge b-${s}">${held && ["active", "reopened", "partially_covered"].includes(s) ? "Units blocked · approve" : (STATE[s] || s)}</span>`;
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function reqCard(r) {
+  const pct = r.prescribed ? Math.round(100 * r.covered / r.prescribed) : 0;
+  return `<div class="card req" data-id="${r.id}"><div class="row" style="justify-content:space-between"><b style="font-size:18px">${esc(r.group)} · ${esc(r.component)} × ${r.prescribed}</b>${badge(r.state, r.held)}</div>
+    <div class="muted">${esc(r.hospital)}${r.hospital_in_network ? "" : " (outside network)"} · by ${esc(r.deadline)}</div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="muted">${r.covered} allocated · ${r.held} blocked · ${r.outstanding} still needed${r.donors ? ` · ${r.donors} donor(s)` : ""}${r.connections ? ` · ${r.connections} connected` : ""}</div></div>`;
+}
+async function openReq(id) {
+  selected = id; const d = await api(`/requests/${id}`); if (d.status !== "ok") return;
+  const holds = d.holds.map((h) => `<div>🔒 ${esc(h.unit_id)} at ${esc(h.facility)} · until ${esc(h.expires)}</div>`).join("") || "<div class='muted'>None</div>";
+  const alloc = d.allocations.map((a) => `<div>✅ ${esc(a.unit_id)} at ${esc(a.facility)} · ${esc(a.status)}</div>`).join("") || "<div class='muted'>None yet</div>";
+  const donors = d.appointments.map((a) => `<div>${esc(a.first_name)} · ${esc(a.state)}${a.share_consent ? " · shares contact" : ""}</div>`).join("") || "<div class='muted'>None</div>";
+  const cards = d.connection_cards.map((c) => `<div class="contact"><b>${esc(c.donor_name)} · ${esc(c.donor_phone)}</b><br><span class="muted">Coordinate a time at the blood centre. No payment may be asked for or offered.</span></div>`).join("");
+  const pend = d.pending_approval ? `<div class="inv"><b>Waiting for your approval:</b> say "${esc(d.pending_approval.phrase)}" in the voice call</div>` : "";
+  $("reqDetail").innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(d.group)} ${esc(d.component)} × ${d.prescribed} · ${esc(d.id)}</h2>${badge(d.state)}</div>
+    <div class="muted">${esc(d.hospital)} · patient age ${d.age} · ${esc(d.reason)} · needed by ${esc(d.deadline)} · created ${esc(d.created)}</div>${pend}
+    <div class="grid" style="margin-top:10px"><div><h3>Allocated</h3>${alloc}</div><div><h3>Blocked for you</h3>${holds}</div><div><h3>Donors</h3>${donors}</div></div>
+    ${cards ? "<h3>Your donor connections</h3>" + cards : ""}
+    <h3>Timeline</h3><div class="timeline">${d.timeline.slice().reverse().map((t) => `<div>${esc(t.text)}<small>${esc(t.local)}</small></div>`).join("")}</div>
+    ${d.can_cancel ? `<div class="row" style="margin-top:12px"><button class="btn small" id="cancelReq">Cancel this request</button><span id="cancelMsg" class="muted"></span></div>` : ""}`;
+  $("reqDetail").style.display = "block";
+  const c = $("cancelReq"); if (c) c.onclick = async () => { if (c.dataset.sure) { await post(`/requests/${id}/cancel`); openReq(id); refresh(); } else { c.dataset.sure = 1; c.textContent = "Tap again to cancel and release all units"; } };
+}
+
+// ---------------- donor
+async function answerDonor(apt, name) {
+  await ensureMic(); stopPlay(); const id = "dcall-" + Math.random().toString(36).slice(2, 8);
+  donorWs = new WebSocket(wsUrl(`/ws/donor/${id}?appointment=${encodeURIComponent(apt)}&token=${encodeURIComponent($("token").value)}`)); donorWs.binaryType = "arraybuffer";
+  donorWs.onopen = () => { $("status").textContent = "Donor call"; $("endDonor").disabled = false; show("talk"); log("sys", `📞 8Drops is calling ${name}. Answer as the donor.`); };
+  donorWs.onclose = () => { donorWs = null; $("endDonor").disabled = true; $("status").textContent = ws ? "On call" : "Ready"; refresh(); };
+  donorWs.onmessage = (e) => { if (e.data instanceof ArrayBuffer) { play(e.data); return; } handle(JSON.parse(e.data), "donor"); };
+}
+$("endDonor").onclick = () => { if (donorWs) donorWs.close(); stopPlay(); };
+const reply = async (apt, will, share) => { await api(`/donor/reply/${apt}?will_donate=${will}&share_contact=${share}`, { method: "POST" }); refresh(); };
+function invRow(i) {
+  const d = document.createElement("div"); d.className = "inv"; d.innerHTML = `<span>📞 <b>${esc(i.first_name)}</b> · ${esc(i.abo_rh)} needed · ${esc(i.request_id)}</span>`;
+  [["Answer by voice", "ok", () => answerDonor(i.appointment_id, i.first_name)], ["Yes + share contact", "", () => reply(i.appointment_id, true, true)], ["Yes", "", () => reply(i.appointment_id, true, false)], ["Can't", "", () => reply(i.appointment_id, false, false)]]
+    .forEach(([t, c, f]) => { const b = document.createElement("button"); b.className = "btn small " + c; b.textContent = t; b.onclick = f; d.appendChild(b); });
+  return d;
+}
+
+// ---------------- refresh
+async function refresh() {
+  try {
+    const [reqs, net] = await Promise.all([api("/requests"), fetch("/network").then((r) => r.json())]);
+    const open = reqs.filter((r) => !["cancelled", "accepted_closed"].includes(r.state));
+    $("s-open").textContent = open.length; $("s-alloc").textContent = reqs.reduce((a, r) => a + r.covered, 0);
+    $("s-held").textContent = reqs.reduce((a, r) => a + r.held, 0); $("s-net").textContent = net.reduce((a, f) => a + f.available_units, 0);
+    $("latest").innerHTML = reqs.length ? reqCard(reqs[0]) : "<span class='muted'>No requests yet. Tap “Request blood by voice”.</span>";
+    $("reqList").innerHTML = reqs.length ? reqs.map(reqCard).join("") : "<div class='muted'>No requests yet.</div>";
+    document.querySelectorAll(".req").forEach((c) => c.onclick = () => { show("requests"); openReq(c.dataset.id); });
+    if (selected && $("v-requests").classList.contains("on")) openReq(selected);
+    $("netBody").innerHTML = net.map((f) => `<tr><td><b>${esc(f.name)}</b><br><span class="muted">${esc(f.branch)}</span></td><td>${f.kind === "blood_centre" ? "Blood centre" : "Hospital"}${f.licence_valid ? "" : " · licence lapsed"}</td>
+      <td>${Object.entries(f.stock).map(([g, n]) => `<span class="badge">${esc(g)} ${n}</span>`).join(" ") || "<span class='muted'>–</span>"}</td><td>${f.available_units}</td><td>${f.blocked_units}</td></tr>`).join("");
+    const me = await api("/me/donor");
+    const box = $("donorMe"); box.innerHTML = "";
+    if (!me.donor_id) box.innerHTML = `<h2>Become a donor</h2><p class="muted">Turn on "I want to be a blood donor" in Profile with your blood group. 8Drops will call you only when someone nearby needs your group, and you can always say no.</p>`;
+    else {
+      box.innerHTML = `<h2>You are registered as donor ${esc(me.donor_id)}</h2>`;
+      (me.invitations || []).forEach((i) => box.appendChild(invRow(i)));
+      if (!(me.invitations || []).length) box.insertAdjacentHTML("beforeend", "<p class='muted'>No one needs your group right now. Thank you for being ready.</p>");
+      (me.contacts || []).forEach((c) => box.insertAdjacentHTML("beforeend", `<div class="contact"><b>${esc(c.requester_name)} · ${esc(c.requester_phone)}</b><br><span class="muted">For ${esc(c.request_id)} at ${esc(c.hospital)}. Donation happens at the blood centre after screening; no payment is involved.</span></div>`));
+    }
+    const inv = await fetch("/donor/invitations").then((r) => r.json());
+    $("invites").innerHTML = ""; if (!inv.length) $("invites").innerHTML = "<p class='muted'>No phones ringing.</p>"; inv.forEach((i) => $("invites").appendChild(invRow(i)));
+    if ($("v-profile").classList.contains("on")) {
+      const s = await api("/state"); $("audit").innerHTML = (s.audit || []).map((a) => `<div>${esc(a.at.slice(11, 19))} · ${esc(a.actor)} · ${esc(a.event)} ${esc(a.request_id || "")}</div>`).join("");
+    }
+  } catch (e) {}
+}
+$("unitGo").onclick = async () => { $("eventResult").textContent = JSON.stringify(await post(`/demo/unit/${encodeURIComponent($("unitId").value.trim())}/${$("unitEvent").value}`)); refresh(); };
+$("reset").onclick = async () => { await post("/demo/reset"); localStorage.removeItem("8d-user"); location.reload(); };
+$("recClip").onclick = async () => { if (mode !== "clip") { if (ws || donorWs) return; await ensureMic(); clipBuf = []; mode = "clip"; $("recClip").textContent = "Stop and download"; }
+  else { mode = "idle"; $("recClip").textContent = "Record test clip"; const a = document.createElement("a"); a.href = URL.createObjectURL(toWav(clipBuf)); a.download = `clip_${Date.now()}.wav`; a.click(); } };
+
+(async () => {
+  PROFILE = await api("/profile").catch(() => ({}));
+  if (!PROFILE.name || !PROFILE.language || PROFILE.name === "Demo attendant") $("onboard").style.display = "flex";
+  fillProfile(); refresh(); setInterval(refresh, 3000);
+})();
+</script>
+</body>
+</html>

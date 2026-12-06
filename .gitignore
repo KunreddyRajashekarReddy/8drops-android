@@ -1,5 +1,13 @@
+# Android
 .gradle/
 build/
 local.properties
 .idea/
 *.iml
+# Server
+.env
+data/
+noise_fixtures/
+__pycache__/
+*.pyc
+.venv/
