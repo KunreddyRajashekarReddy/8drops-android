@@ -208,7 +208,7 @@ $("obDone").onclick = async () => {
   $("onboard").style.display = "none"; fillProfile(); refresh();
 };
 function fillProfile() {
-  const p = PROFILE; $("hello").textContent = p.name ? `Namaste, ${p.name.split(" ")[0]}` : "Namaste";
+  const p = PROFILE; $("hello").textContent = p.name && p.name !== "Demo attendant" ? `Namaste, ${p.name.split(" ")[0]}` : "Namaste";
   $("langChip").textContent = "Language: " + (p.language || "ask me");
   const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v ?? ""; };
   set("p-name", p.name); set("p-phone", p.phone); set("p-email", p.email); set("p-city", p.city); set("p-age", p.age);
@@ -390,6 +390,8 @@ $("recClip").onclick = async () => { if (mode !== "clip") { if (ws || donorWs) r
   PROFILE = await api("/profile").catch(() => ({}));
   if (!PROFILE.name || !PROFILE.language || PROFILE.name === "Demo attendant") $("onboard").style.display = "flex";
   fillProfile(); refresh(); setInterval(refresh, 3000);
+  const [hv, hrid] = location.hash.slice(1).split("/");   // deep links: #requests/R-123, #network, #profile
+  if (hv && $("v-" + hv)) { show(hv); if (hrid) openReq(hrid); }
 })();
 </script>
 </body>
